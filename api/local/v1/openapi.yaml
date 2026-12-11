@@ -1,0 +1,3845 @@
+# The local API of the pilae daemon, on the Unix socket /run/pilae/pilae.sock.
+# Generated from the agent's source: do not edit.
+openapi: "3.1.0"
+info:
+  title: "pilae local API"
+  version: "1"
+  description: "The API the pilae command line uses to talk to the pilae daemon. It is served over HTTP/1.1 on the Unix socket /run/pilae/pilae.sock, owned by root with mode 0600, and never on TCP. The daemon serves a connection only when the peer's effective user id is 0 or its own. Every answer carries the headers X-Pilae-Request-Id, X-Pilae-Daemon-Version and Cache-Control: no-store; errors are application/problem+json. An unknown path under /v1 answers 501 with code UNSUPPORTED, so a newer client can tell that the daemon is older. The API changes additively; the apiRevision of GET /v1/meta counts the changes."
+paths:
+  /v1/meta:
+    get:
+      operationId: "getMeta"
+      summary: "Daemon version, API revision, features"
+      description: "Safe; answered within 1 s; at most 4 KiB."
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Meta"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/status:
+    get:
+      operationId: "getStatus"
+      summary: "The machine's status, optionally after waiting for a hub session"
+      description: "Built from memory, never from the network. Safe; answered within 2 s, or waitOnline plus 2 s; at most 256 KiB."
+      parameters:
+        - name: "section"
+          in: "query"
+          description: "Limit the document to these sections; default all."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+              enum:
+                - "daemon"
+                - "identity"
+                - "connection"
+                - "reporting"
+                - "clock"
+                - "components"
+                - "desired"
+                - "instances"
+                - "operations"
+                - "conditions"
+                - "exposure"
+                - "backups"
+                - "updates"
+                - "gate"
+                - "rescue"
+                - "log-store"
+                - "warnings"
+          explode: true
+        - name: "waitOnline"
+          in: "query"
+          description: "Hold until a hub session is established or this duration passed: 1s to 600s."
+          schema:
+            type: "string"
+            pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+        - name: "onlineAfter"
+          in: "query"
+          description: "Only with waitOnline: hold until a session that started after this instant is established."
+          schema:
+            type: "string"
+            format: "date-time"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusDocument"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/config:
+    get:
+      operationId: "getConfig"
+      summary: "The effective configuration"
+      description: "Sections not requested are null. Safe; answered within 1 s; at most 64 KiB."
+      parameters:
+        - name: "section"
+          in: "query"
+          description: "Limit the document to these sections; default all."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+              enum:
+                - "config-toml"
+                - "settings"
+                - "update-policy"
+                - "local-policy"
+                - "killswitches"
+          explode: true
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigView"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/config/reload:
+    post:
+      operationId: "reloadConfig"
+      summary: "Re-read config.toml and policy.toml"
+      description: "The same effect as SIGHUP. An invalid policy.toml keeps its last valid copy and the answer stays 200; an invalid config.toml answers 400 and the previous settings stay. Idempotent; answered within 5 s."
+      requestBody:
+        description: "No body, or an empty object."
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmptyRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConfigView"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/daemon/drain:
+    post:
+      operationId: "drainDaemon"
+      summary: "Stop starting work"
+      description: "Running operations continue; endpoints that start operations answer 503 while the daemon is drained. A drain for a disconnect also closes the hub session once nothing runs. The answer comes when nothing runs or when timeout elapses. A second call extends holdUntil."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DrainRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrainState"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/daemon/resume:
+    post:
+      operationId: "resumeDaemon"
+      summary: "End a drain"
+      description: "Idempotent: resuming a daemon that is not drained changes nothing. Answered within 2 s."
+      requestBody:
+        description: "No body, or an empty object."
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmptyRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResumeResult"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/operations:
+    get:
+      operationId: "listOperations"
+      summary: "The operations of the machine's journal"
+      description: "Newest acceptance first. Safe; answered within 2 s; at most 256 KiB."
+      parameters:
+        - name: "state"
+          in: "query"
+          description: "Filter by state; default every state except done."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+              enum:
+                - "admitted"
+                - "waiting"
+                - "running"
+                - "cancelling"
+                - "done"
+          explode: true
+        - name: "waitingFor"
+          in: "query"
+          description: "Filter by what the operation waits for."
+          schema:
+            type: "string"
+            enum:
+              - "generation"
+              - "engine"
+              - "lock"
+              - "slot"
+        - name: "origin"
+          in: "query"
+          description: "Filter by origin."
+          schema:
+            type: "string"
+            enum:
+              - "command"
+              - "local"
+        - name: "pageSize"
+          in: "query"
+          description: "Results per page: default 50, at most 200."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 200
+        - name: "pageToken"
+          in: "query"
+          description: "The nextPageToken of the previous page."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationList"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  "/v1/operations/{opId}":
+    get:
+      operationId: "getOperation"
+      summary: "An operation, optionally after waiting for it to end"
+      description: "Safe; answered within 2 s, or wait plus 2 s; at most 900 KiB."
+      parameters:
+        - name: "opId"
+          in: "path"
+          description: "The operation id (op_…)."
+          required: true
+          schema:
+            type: "string"
+        - name: "wait"
+          in: "query"
+          description: "Hold until the operation is done or this duration passed: 1s to 600s."
+          schema:
+            type: "string"
+            pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationDetail"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such operation in the journal; operations are purged 30 days after they end."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  "/v1/operations/{opId}/events":
+    get:
+      operationId: "streamOperationEvents"
+      summary: "An operation's progress and result, as a stream"
+      description: "One JSON object per line: the current state first, then one progress line per change (at most one per second), then the result line, then the stream ends. A keepalive line follows 15 s of silence."
+      parameters:
+        - name: "opId"
+          in: "path"
+          description: "The operation id (op_…)."
+          required: true
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "A stream of JSON objects, one per line; the schema is one line's."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: "#/components/schemas/OperationEvent"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such operation in the journal; operations are purged 30 days after they end."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/egress:
+    get:
+      operationId: "getEgress"
+      summary: "Where this machine connects to"
+      description: "The live list, built from the machine's certificate, desired state, compiled-in prefixes and system settings. Safe; answered within 1 s; at most 64 KiB."
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EgressList"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/debug/protocol-log:
+    post:
+      operationId: "setProtocolLog"
+      summary: "Switch the protocol log on or off"
+      description: "Idempotent by state; not kept across a daemon restart. Answered within 1 s."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProtocolLogRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProtocolLogState"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/setup/complete:
+    post:
+      operationId: "completeSetup"
+      summary: "Setup finished: re-run the engine checks, reconnect when the capabilities changed"
+      description: "A failed engine check is data (result failed), not an error. Idempotent: a second call checks again and reconnects only on a change. Answered within 15 s; at most 4 KiB."
+      requestBody:
+        description: "No body, or an empty object."
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmptyRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SetupCheck"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+components:
+  schemas:
+    AppliedSettings:
+      type: "object"
+      properties:
+        values:
+          type: "object"
+          description: "The settings applied."
+        appliedAt:
+          type: "string"
+          format: "date-time"
+          description: "When they were applied."
+        opId:
+          type: "string"
+          description: "The operation that applied them."
+      required:
+        - "values"
+        - "appliedAt"
+        - "opId"
+    AppliedUpdatePolicy:
+      type: "object"
+      properties:
+        policy:
+          type: "object"
+          description: "The policy applied."
+        digest:
+          type: "string"
+          description: "Its digest (sha256:…)."
+        appliedAt:
+          type: "string"
+          format: "date-time"
+          description: "When it was applied."
+        opId:
+          type: "string"
+          description: "The operation that applied it."
+      required:
+        - "policy"
+        - "digest"
+        - "appliedAt"
+        - "opId"
+    BackupDestination:
+      type: "object"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "pilae"
+            - "s3"
+            - "gcs"
+            - "azure"
+          description: "The kind of destination."
+        host:
+          type: "string"
+          description: "Its host, endpoint, bucket or account."
+      required:
+        - "kind"
+        - "host"
+    CertificateStatus:
+      type: "object"
+      properties:
+        names:
+          type: "array"
+          items:
+            type: "string"
+          description: "The names it covers."
+        kind:
+          type: "string"
+          enum:
+            - "workspace"
+            - "custom-domain"
+          description: "The kind of certificate."
+        notBefore:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Start of validity."
+        notAfter:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "End of validity."
+        renewAfter:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it is due for renewal."
+        state:
+          type: "string"
+          enum:
+            - "pending"
+            - "valid"
+            - "renewing"
+            - "renewal-failed"
+            - "failed"
+            - "expired"
+          description: "renewal-failed: the certificate in use still serves; failed: none was ever obtained."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "The last error."
+      required:
+        - "names"
+        - "kind"
+        - "notBefore"
+        - "notAfter"
+        - "renewAfter"
+        - "state"
+        - "error"
+    ComposeVersions:
+      type: "object"
+      properties:
+        engineVersion:
+          type: "string"
+          description: "The Docker engine's version."
+        composeVersion:
+          type: "string"
+          description: "Docker Compose's version."
+      required:
+        - "engineVersion"
+        - "composeVersion"
+    Condition:
+      type: "object"
+      properties:
+        code:
+          type: "string"
+          description: "The condition."
+        scope:
+          type: "string"
+          enum:
+            - "machine"
+            - "instance"
+          description: "What it is about."
+        instanceId:
+          type:
+            - "string"
+            - "null"
+          description: "The instance, for an instance-scope condition."
+        level:
+          type: "string"
+          enum:
+            - "warning"
+            - "critical"
+          description: "How serious it is."
+        subject:
+          type: "string"
+          description: "What exactly it is about, if more than the scope."
+        since:
+          type: "string"
+          format: "date-time"
+          description: "When it was raised."
+        value:
+          type:
+            - "number"
+            - "null"
+          description: "The measured value."
+        threshold:
+          type:
+            - "number"
+            - "null"
+          description: "The threshold it crossed."
+      required:
+        - "code"
+        - "scope"
+        - "instanceId"
+        - "level"
+        - "subject"
+        - "since"
+        - "value"
+        - "threshold"
+    ConfigFile:
+      type: "object"
+      properties:
+        state:
+          type: "string"
+          enum:
+            - "valid"
+            - "invalid"
+            - "missing"
+          description: "The file's state."
+        modifiedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last modified."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why it is invalid."
+      required:
+        - "state"
+        - "modifiedAt"
+        - "error"
+    ConfigView:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+          description: "The configuration file."
+        source:
+          type: "string"
+          enum:
+            - "daemon"
+            - "file"
+          description: "daemon when the daemon built it; file for the command line's own reading of the file."
+        file:
+          $ref: "#/components/schemas/ConfigFile"
+          description: "The file's state."
+        loadedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the daemon loaded the settings in effect."
+        reloadPending:
+          type: "boolean"
+          description: "The file changed after it was loaded."
+        effective:
+          type:
+            - "object"
+            - "null"
+          description: "The configuration keys in effect, by their TOML names; proxy passwords shown as ***."
+        settings:
+          anyOf:
+            - $ref: "#/components/schemas/AppliedSettings"
+            - type: "null"
+          description: "The machine settings applied from Pilae; null before any."
+        updatePolicy:
+          anyOf:
+            - $ref: "#/components/schemas/AppliedUpdatePolicy"
+            - type: "null"
+          description: "The update policy applied from Pilae."
+        localPolicy:
+          anyOf:
+            - $ref: "#/components/schemas/PolicyView"
+            - type: "null"
+          description: "The local policy."
+        killswitches:
+          anyOf:
+            - $ref: "#/components/schemas/Killswitches"
+            - type: "null"
+          description: "The kill switches applied."
+      required:
+        - "path"
+        - "source"
+        - "file"
+        - "loadedAt"
+        - "reloadPending"
+        - "effective"
+        - "settings"
+        - "updatePolicy"
+        - "localPolicy"
+        - "killswitches"
+    ConnectionClose:
+      type: "object"
+      properties:
+        at:
+          type: "string"
+          format: "date-time"
+          description: "When it closed."
+        code:
+          type: "integer"
+          description: "The close code."
+        reason:
+          type: "string"
+          description: "The close reason."
+        by:
+          type: "string"
+          enum:
+            - "hub"
+            - "machine"
+          description: "Which side closed it."
+      required:
+        - "at"
+        - "code"
+        - "reason"
+        - "by"
+    ConnectionCounters:
+      type: "object"
+      properties:
+        signatureFailures:
+          type: "integer"
+          description: "Frames whose signature did not verify."
+        framesDropped:
+          type: "integer"
+          description: "Frames dropped."
+        rejectedFrames:
+          type: "integer"
+          description: "Frames rejected."
+        outboxExpired:
+          type: "integer"
+          description: "Outbox frames that expired."
+        missedAcks:
+          type: "integer"
+          description: "Acknowledgements missed."
+      required:
+        - "signatureFailures"
+        - "framesDropped"
+        - "rejectedFrames"
+        - "outboxExpired"
+        - "missedAcks"
+    ConnectionFailure:
+      type: "object"
+      properties:
+        at:
+          type: "string"
+          format: "date-time"
+          description: "When it failed."
+        class:
+          type: "string"
+          enum:
+            - "network"
+            - "trust"
+            - "proxy-auth"
+            - "ws-blocked"
+            - "ws-unstable"
+            - "ws-acks"
+            - "edge-error"
+            - "hub-answer"
+          description: "The kind of failure."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "The failure."
+      required:
+        - "at"
+        - "class"
+        - "error"
+    DaemonCounters:
+      type: "object"
+      properties:
+        droppedEvents:
+          type: "integer"
+          description: "Events dropped since the daemon started."
+        localApiRefused:
+          type: "integer"
+          description: "Local API connections refused by the peer check since the daemon started."
+      required:
+        - "droppedEvents"
+        - "localApiRefused"
+    DrainRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        reason:
+          type: "string"
+          enum:
+            - "disconnect"
+            - "operator"
+          description: "Why."
+        timeout:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "How long to wait for running operations before answering: 0s to 600s, default 60s."
+        holdFor:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "When the drain ends by itself: 60s to 3600s, default 600s."
+      required:
+        - "reason"
+    DrainState:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+          enum:
+            - "disconnect"
+            - "operator"
+          description: "Why the daemon is drained."
+        since:
+          type: "string"
+          format: "date-time"
+          description: "Since when."
+        holdUntil:
+          type: "string"
+          format: "date-time"
+          description: "When the drain ends by itself."
+        running:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OperationSummary"
+          description: "Operations still running."
+        queued:
+          type: "integer"
+          description: "Operations admitted or waiting, not started."
+        sessionClosed:
+          type: "boolean"
+          description: "A drain for a disconnect closed the hub session."
+      required:
+        - "reason"
+        - "since"
+        - "holdUntil"
+        - "running"
+        - "queued"
+        - "sessionClosed"
+    EgressList:
+      type: "object"
+      properties:
+        targets:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/EgressTarget"
+          description: "Where this machine connects to."
+      required:
+        - "targets"
+    EgressTarget:
+      type: "object"
+      properties:
+        purpose:
+          type: "string"
+          enum:
+            - "hub"
+            - "relay"
+            - "relay-visitor"
+            - "auth"
+            - "acme"
+            - "backup"
+            - "registry"
+            - "releases"
+            - "docker-packages"
+            - "os-packages"
+            - "ntp"
+            - "dns"
+          description: "What the connection is for."
+        host:
+          type:
+            - "string"
+            - "null"
+          description: "The host, an address for relay-visitor, or null when the system chooses."
+        port:
+          type: "integer"
+          description: "The port."
+        protocol:
+          type: "string"
+          enum:
+            - "tcp"
+            - "udp"
+          description: "The protocol."
+        path:
+          type:
+            - "string"
+            - "null"
+          description: "The HTTP path the checks request."
+        required:
+          type: "boolean"
+          description: "This machine needs it now."
+        when:
+          type: "string"
+          description: "When it is needed, in English."
+        source:
+          type: "string"
+          enum:
+            - "certificate"
+            - "desired-state"
+            - "probe"
+            - "manifest"
+            - "system"
+            - "static"
+          description: "Where the entry comes from."
+      required:
+        - "purpose"
+        - "host"
+        - "port"
+        - "protocol"
+        - "path"
+        - "required"
+        - "when"
+        - "source"
+    EmptyRequest:
+      type: "object"
+      additionalProperties: false
+      properties: {}
+    Error:
+      type: "object"
+      properties:
+        category:
+          type: "string"
+          enum:
+            - "INVALID_ARGUMENT"
+            - "FAILED_PRECONDITION"
+            - "OUT_OF_RANGE"
+            - "UNAUTHENTICATED"
+            - "PERMISSION_DENIED"
+            - "NOT_FOUND"
+            - "ALREADY_EXISTS"
+            - "ABORTED"
+            - "RESOURCE_EXHAUSTED"
+            - "CANCELLED"
+            - "DEADLINE_EXCEEDED"
+            - "UNAVAILABLE"
+            - "UNIMPLEMENTED"
+            - "INTERNAL"
+            - "DATA_LOSS"
+            - "UNKNOWN"
+          description: "One of the 16 error categories; it fixes the HTTP status and the default retry."
+        code:
+          type: "string"
+          pattern: "^[A-Z][A-Z0-9_]+[A-Z0-9]$"
+          description: "A registered error code; clients branch on it."
+        message:
+          type: "string"
+          description: "English, for people; may change."
+        retryable:
+          type: "boolean"
+          description: "The same request may succeed later."
+        retryAfter:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "Minimum wait before a retry."
+        details:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Machine-readable facts about the error; the keys depend on the code."
+      required:
+        - "category"
+        - "code"
+        - "message"
+        - "retryable"
+    GateListener:
+      type: "object"
+      properties:
+        address:
+          type: "string"
+          description: "The address."
+        state:
+          type: "string"
+          enum:
+            - "bound"
+            - "unbound"
+          description: "Whether it is bound."
+        source:
+          type: "string"
+          enum:
+            - "inherited"
+            - "self"
+          description: "Who bound it."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why it is not bound."
+      required:
+        - "address"
+        - "state"
+        - "source"
+        - "error"
+    InstanceAttention:
+      type: "object"
+      properties:
+        instanceId:
+          type: "string"
+          description: "The instance id."
+        name:
+          type: "string"
+          description: "The instance name."
+        phase:
+          type: "string"
+          description: "The observed phase."
+        lifecycle:
+          type: "string"
+          description: "The lifecycle state."
+        healthLevel:
+          type: "string"
+          enum:
+            - "ok"
+            - "warning"
+            - "critical"
+          description: "The worst level of its active conditions."
+        reasons:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "phase-failed"
+              - "phase-held"
+              - "phase-degraded"
+              - "phase-orphaned"
+              - "untracked"
+              - "health-warning"
+              - "health-critical"
+              - "failed-render"
+              - "drift-suspended"
+          description: "Why it is listed."
+      required:
+        - "instanceId"
+        - "name"
+        - "phase"
+        - "lifecycle"
+        - "healthLevel"
+        - "reasons"
+    KeyNotExported:
+      type: "object"
+      properties:
+        instanceId:
+          type: "string"
+          description: "The instance id."
+        name:
+          type: "string"
+          description: "The instance name."
+        repositoryId:
+          type: "string"
+          description: "The repository id."
+      required:
+        - "instanceId"
+        - "name"
+        - "repositoryId"
+    Killswitches:
+      type: "object"
+      properties:
+        revision:
+          type: "integer"
+          description: "The revision applied."
+        items:
+          type: "array"
+          items:
+            type: "object"
+          description: "The kill switches."
+      required:
+        - "revision"
+        - "items"
+    LocalPolicySummary:
+      type: "object"
+      properties:
+        present:
+          type: "boolean"
+          description: "The file exists."
+        valid:
+          type: "boolean"
+          description: "The file is valid."
+        digest:
+          type:
+            - "string"
+            - "null"
+          description: "The SHA-256 of the file."
+        automaticUpdates:
+          type: "boolean"
+          description: "Automatic app updates are allowed."
+        fastLaneAllowed:
+          type: "boolean"
+          description: "The fast lane is allowed."
+        freezeUntil:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "No governed operation starts before this instant."
+        automaticReboots:
+          type: "boolean"
+          description: "Automatic reboots are allowed."
+        windowOverride:
+          type: "boolean"
+          description: "The file sets a maintenance window."
+        tierRaises:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/TierRaise"
+          description: "The verbs whose tier the file raises."
+        immediateAllowed:
+          type: "boolean"
+          description: "Immediate updates are not forbidden."
+        logsDeniedOrigins:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "user"
+              - "staff"
+              - "system"
+          description: "Who may not read logs."
+        confirmRole:
+          type: "string"
+          enum:
+            - "admin"
+            - "owner"
+          description: "The least workspace role that may release the work the file holds back and accept its updates; admin by default."
+      required:
+        - "present"
+        - "valid"
+        - "digest"
+        - "automaticUpdates"
+        - "fastLaneAllowed"
+        - "freezeUntil"
+        - "automaticReboots"
+        - "windowOverride"
+        - "tierRaises"
+        - "immediateAllowed"
+        - "logsDeniedOrigins"
+        - "confirmRole"
+    LogScope:
+      type: "object"
+      properties:
+        scope:
+          type: "string"
+          description: "The scope: apps/<instance name>, ingress or ops."
+        bytes:
+          type: "integer"
+          description: "Its size."
+        oldestAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Its oldest record."
+        retentionShort:
+          type: "boolean"
+          description: "It keeps less than its retention."
+      required:
+        - "scope"
+        - "bytes"
+        - "oldestAt"
+        - "retentionShort"
+    MaintenanceWindow:
+      type: "object"
+      properties:
+        start:
+          type: "string"
+          description: "Start, HH:MM."
+        end:
+          type: "string"
+          description: "End, HH:MM."
+        days:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "mon"
+              - "tue"
+              - "wed"
+              - "thu"
+              - "fri"
+              - "sat"
+              - "sun"
+          description: "The days; empty means every day."
+        timeZone:
+          type: "string"
+          description: "The time zone as configured; empty means the machine's zone."
+      required:
+        - "start"
+        - "end"
+        - "days"
+        - "timeZone"
+    Meta:
+      type: "object"
+      properties:
+        daemonVersion:
+          type: "string"
+          description: "The daemon's version, SemVer without a leading v."
+        apiRevision:
+          type: "integer"
+          minimum: 1
+          description: "The local API revision: 1, plus 1 for every additive change."
+        pid:
+          type: "integer"
+          description: "The daemon's process id."
+        startedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the daemon started."
+        bootId:
+          type: "string"
+          description: "The id of this daemon process (boot_…)."
+        executors:
+          type: "array"
+          items:
+            type: "string"
+          description: "The executors the daemon advertises, as executor names: compose once Docker's packages are installed."
+        features:
+          type: "array"
+          items:
+            type: "string"
+          description: "Optional local API features; empty for now."
+      required:
+        - "daemonVersion"
+        - "apiRevision"
+        - "pid"
+        - "startedAt"
+        - "bootId"
+        - "executors"
+        - "features"
+    OperationDetail:
+      type: "object"
+      properties:
+        opId:
+          type: "string"
+          description: "The operation id."
+        verb:
+          type: "string"
+          description: "The verb."
+        origin:
+          type: "string"
+          enum:
+            - "command"
+            - "local"
+          description: "A command from Pilae, or started on the machine."
+        tier:
+          type: "integer"
+          minimum: 0
+          maximum: 3
+          description: "The effective tier label; never an approval trigger."
+        state:
+          type: "string"
+          enum:
+            - "admitted"
+            - "waiting"
+            - "running"
+            - "cancelling"
+            - "done"
+          description: "The operation's state."
+        waitingFor:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "generation"
+            - "engine"
+            - "lock"
+            - "slot"
+            - null
+          description: "What it waits for."
+        blockingOpId:
+          type:
+            - "string"
+            - "null"
+          description: "The operation that holds the lock."
+        target:
+          anyOf:
+            - $ref: "#/components/schemas/OperationTarget"
+            - type: "null"
+          description: "What it acts on."
+        step:
+          type: "string"
+          description: "The current step."
+        stepIndex:
+          type: "integer"
+          description: "The current step's index."
+        stepCount:
+          type: "integer"
+          description: "The number of steps."
+        doneRatio:
+          type:
+            - "number"
+            - "null"
+          minimum: 0
+          maximum: 1
+          description: "How much of the step is done, 0 to 1."
+        message:
+          type: "string"
+          description: "The latest progress message."
+        acceptedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was accepted."
+        startedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it started."
+        finishedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it finished."
+        deadline:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "A command's deadline; null for operations started on the machine."
+        result:
+          anyOf:
+            - $ref: "#/components/schemas/OperationResult"
+            - type: "null"
+          description: "Set when done."
+        opHash:
+          type:
+            - "string"
+            - "null"
+          description: "An integrity value: the command's digest, or the request digest of an operation started through the local API; null for scheduled operations."
+        signedBy:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Signature"
+          description: "The signatures that verified; empty for operations started on the machine."
+        requestedBy:
+          $ref: "#/components/schemas/RequestedBy"
+          description: "Who asked for it."
+        effects:
+          type: "array"
+          items:
+            type: "string"
+          description: "The effects of a tier-3 label, in English; empty below tier 3."
+        command:
+          type:
+            - "object"
+            - "null"
+          description: "The command as signed, or the request body of an operation started through the local API; null for a scheduled operation."
+        runTimeout:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "How long the operation may run."
+        requiresGeneration:
+          type: "integer"
+          description: "The desired-state generation it waits for."
+      required:
+        - "opId"
+        - "verb"
+        - "origin"
+        - "tier"
+        - "state"
+        - "waitingFor"
+        - "blockingOpId"
+        - "target"
+        - "step"
+        - "stepIndex"
+        - "stepCount"
+        - "doneRatio"
+        - "message"
+        - "acceptedAt"
+        - "startedAt"
+        - "finishedAt"
+        - "deadline"
+        - "result"
+        - "opHash"
+        - "signedBy"
+        - "requestedBy"
+        - "effects"
+        - "command"
+        - "runTimeout"
+        - "requiresGeneration"
+    OperationEvent:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          enum:
+            - "progress"
+            - "result"
+            - "keepalive"
+            - "error"
+          description: "The line's kind."
+        at:
+          type: "string"
+          format: "date-time"
+          description: "When."
+        progress:
+          $ref: "#/components/schemas/OperationProgress"
+          description: "On progress lines."
+        result:
+          $ref: "#/components/schemas/OperationResult"
+          description: "On the result line, the last."
+        error:
+          $ref: "#/components/schemas/Error"
+          description: "On an error line, before the daemon ends the stream early."
+      required:
+        - "type"
+        - "at"
+    OperationList:
+      type: "object"
+      properties:
+        operations:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OperationSummary"
+          description: "Newest acceptance first."
+        nextPageToken:
+          type: "string"
+          description: "The token of the next page; empty at the end."
+      required:
+        - "operations"
+        - "nextPageToken"
+    OperationProgress:
+      type: "object"
+      properties:
+        state:
+          type: "string"
+          enum:
+            - "admitted"
+            - "waiting"
+            - "running"
+            - "cancelling"
+            - "done"
+          description: "The operation's state."
+        waitingFor:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "generation"
+            - "engine"
+            - "lock"
+            - "slot"
+            - null
+          description: "What it waits for."
+        blockingOpId:
+          type:
+            - "string"
+            - "null"
+          description: "The operation that holds the lock."
+        step:
+          type: "string"
+          description: "The current step."
+        stepIndex:
+          type: "integer"
+          description: "The current step's index."
+        stepCount:
+          type: "integer"
+          description: "The number of steps."
+        doneRatio:
+          type:
+            - "number"
+            - "null"
+          minimum: 0
+          maximum: 1
+          description: "How much of the step is done, 0 to 1."
+        message:
+          type: "string"
+          description: "The latest progress message."
+      required:
+        - "state"
+        - "waitingFor"
+        - "blockingOpId"
+        - "step"
+        - "stepIndex"
+        - "stepCount"
+        - "doneRatio"
+        - "message"
+    OperationResult:
+      type: "object"
+      properties:
+        status:
+          type: "string"
+          enum:
+            - "succeeded"
+            - "failed"
+            - "cancelled"
+            - "expired"
+            - "timed-out"
+            - "interrupted"
+          description: "How it ended."
+        outcome:
+          type: "string"
+          enum:
+            - "applied"
+            - "no-change"
+            - "rolled-back"
+            - "partial"
+            - "unknown"
+          description: "What it changed."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why it did not succeed."
+        body:
+          type:
+            - "object"
+            - "null"
+          description: "The verb's result."
+        startedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it started."
+        finishedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it finished."
+      required:
+        - "status"
+        - "outcome"
+        - "error"
+        - "body"
+        - "startedAt"
+        - "finishedAt"
+    OperationSummary:
+      type: "object"
+      properties:
+        opId:
+          type: "string"
+          description: "The operation id."
+        verb:
+          type: "string"
+          description: "The verb."
+        origin:
+          type: "string"
+          enum:
+            - "command"
+            - "local"
+          description: "A command from Pilae, or started on the machine."
+        tier:
+          type: "integer"
+          minimum: 0
+          maximum: 3
+          description: "The effective tier label; never an approval trigger."
+        state:
+          type: "string"
+          enum:
+            - "admitted"
+            - "waiting"
+            - "running"
+            - "cancelling"
+            - "done"
+          description: "The operation's state."
+        waitingFor:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "generation"
+            - "engine"
+            - "lock"
+            - "slot"
+            - null
+          description: "What it waits for."
+        blockingOpId:
+          type:
+            - "string"
+            - "null"
+          description: "The operation that holds the lock."
+        target:
+          anyOf:
+            - $ref: "#/components/schemas/OperationTarget"
+            - type: "null"
+          description: "What it acts on."
+        step:
+          type: "string"
+          description: "The current step."
+        stepIndex:
+          type: "integer"
+          description: "The current step's index."
+        stepCount:
+          type: "integer"
+          description: "The number of steps."
+        doneRatio:
+          type:
+            - "number"
+            - "null"
+          minimum: 0
+          maximum: 1
+          description: "How much of the step is done, 0 to 1."
+        message:
+          type: "string"
+          description: "The latest progress message."
+        acceptedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was accepted."
+        startedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it started."
+        finishedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it finished."
+        deadline:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "A command's deadline; null for operations started on the machine."
+        result:
+          anyOf:
+            - $ref: "#/components/schemas/OperationResult"
+            - type: "null"
+          description: "Set when done."
+      required:
+        - "opId"
+        - "verb"
+        - "origin"
+        - "tier"
+        - "state"
+        - "waitingFor"
+        - "blockingOpId"
+        - "target"
+        - "step"
+        - "stepIndex"
+        - "stepCount"
+        - "doneRatio"
+        - "message"
+        - "acceptedAt"
+        - "startedAt"
+        - "finishedAt"
+        - "deadline"
+        - "result"
+    OperationTarget:
+      type: "object"
+      properties:
+        kind:
+          type: "string"
+          enum:
+            - "instance"
+            - "machine"
+          description: "An instance or the machine."
+        instanceId:
+          type:
+            - "string"
+            - "null"
+          description: "The instance id."
+        instanceName:
+          type:
+            - "string"
+            - "null"
+          description: "The instance name."
+      required:
+        - "kind"
+        - "instanceId"
+        - "instanceName"
+    Outbox:
+      type: "object"
+      properties:
+        frames:
+          type: "integer"
+          description: "Frames in the outbox."
+        bytes:
+          type: "integer"
+          description: "Their size in bytes."
+        oldestAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the oldest was queued."
+      required:
+        - "frames"
+        - "bytes"
+        - "oldestAt"
+    OverdueBackup:
+      type: "object"
+      properties:
+        instanceId:
+          type: "string"
+          description: "The instance id."
+        name:
+          type: "string"
+          description: "The instance name."
+        lastSuccessAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Its last successful backup."
+      required:
+        - "instanceId"
+        - "name"
+        - "lastSuccessAt"
+    PolicyEffective:
+      type: "object"
+      properties:
+        present:
+          type: "boolean"
+          description: "The file exists."
+        valid:
+          type: "boolean"
+          description: "The file is valid."
+        digest:
+          type:
+            - "string"
+            - "null"
+          description: "The SHA-256 of the file."
+        automaticUpdates:
+          type: "boolean"
+          description: "Automatic app updates are allowed."
+        fastLaneAllowed:
+          type: "boolean"
+          description: "The fast lane is allowed."
+        freezeUntil:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "No governed operation starts before this instant."
+        automaticReboots:
+          type: "boolean"
+          description: "Automatic reboots are allowed."
+        windowOverride:
+          type: "boolean"
+          description: "The file sets a maintenance window."
+        tierRaises:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/TierRaise"
+          description: "The verbs whose tier the file raises."
+        immediateAllowed:
+          type: "boolean"
+          description: "Immediate updates are not forbidden."
+        logsDeniedOrigins:
+          type: "array"
+          items:
+            type: "string"
+            enum:
+              - "user"
+              - "staff"
+              - "system"
+          description: "Who may not read logs."
+        confirmRole:
+          type: "string"
+          enum:
+            - "admin"
+            - "owner"
+          description: "The least workspace role that may release the work the file holds back and accept its updates; admin by default."
+        window:
+          anyOf:
+            - $ref: "#/components/schemas/MaintenanceWindow"
+            - type: "null"
+          description: "The file's maintenance window."
+        requires:
+          type: "array"
+          items:
+            type: "string"
+          description: "The features the file needs."
+      required:
+        - "present"
+        - "valid"
+        - "digest"
+        - "automaticUpdates"
+        - "fastLaneAllowed"
+        - "freezeUntil"
+        - "automaticReboots"
+        - "windowOverride"
+        - "tierRaises"
+        - "immediateAllowed"
+        - "logsDeniedOrigins"
+        - "confirmRole"
+        - "window"
+        - "requires"
+    PolicyFile:
+      type: "object"
+      properties:
+        state:
+          type: "string"
+          enum:
+            - "valid"
+            - "invalid"
+            - "missing"
+          description: "The file's state."
+        modifiedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last modified."
+        digest:
+          type:
+            - "string"
+            - "null"
+          description: "The SHA-256 of the file."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why it is invalid, with the line and the field."
+      required:
+        - "state"
+        - "modifiedAt"
+        - "digest"
+        - "error"
+    PolicyView:
+      type: "object"
+      properties:
+        path:
+          type: "string"
+          description: "The policy file."
+        source:
+          type: "string"
+          enum:
+            - "daemon"
+            - "file"
+          description: "daemon when the daemon built it; file for the command line's own reading of the files."
+        file:
+          $ref: "#/components/schemas/PolicyFile"
+          description: "The file's state."
+        loadedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the daemon loaded the policy in force."
+        reloadPending:
+          type: "boolean"
+          description: "The file changed after it was loaded."
+        inForce:
+          type: "string"
+          enum:
+            - "file"
+            - "last-valid-copy"
+            - "defaults"
+            - "none"
+          description: "What governs operations; none refuses governed operations."
+        effective:
+          $ref: "#/components/schemas/PolicyEffective"
+          description: "The policy in force."
+      required:
+        - "path"
+        - "source"
+        - "file"
+        - "loadedAt"
+        - "reloadPending"
+        - "inForce"
+        - "effective"
+    Problem:
+      type: "object"
+      properties:
+        type:
+          type: "string"
+          description: "The error's type URI, derived from the code."
+        title:
+          type: "string"
+          description: "The code's registered meaning."
+        status:
+          type: "integer"
+          description: "The HTTP status."
+        detail:
+          type: "string"
+          description: "English, for people; may change."
+        category:
+          type: "string"
+          enum:
+            - "INVALID_ARGUMENT"
+            - "FAILED_PRECONDITION"
+            - "OUT_OF_RANGE"
+            - "UNAUTHENTICATED"
+            - "PERMISSION_DENIED"
+            - "NOT_FOUND"
+            - "ALREADY_EXISTS"
+            - "ABORTED"
+            - "RESOURCE_EXHAUSTED"
+            - "CANCELLED"
+            - "DEADLINE_EXCEEDED"
+            - "UNAVAILABLE"
+            - "UNIMPLEMENTED"
+            - "INTERNAL"
+            - "DATA_LOSS"
+            - "UNKNOWN"
+          description: "One of the 16 error categories."
+        code:
+          type: "string"
+          pattern: "^[A-Z][A-Z0-9_]+[A-Z0-9]$"
+          description: "A registered error code; clients branch on it."
+        retryable:
+          type: "boolean"
+          description: "The same request may succeed later."
+        retryAfter:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "Minimum wait before a retry; the Retry-After header carries it too."
+        details:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Machine-readable facts about the error; the keys depend on the code."
+        requestId:
+          type: "string"
+          description: "The request's id, as in the X-Pilae-Request-Id header."
+      required:
+        - "type"
+        - "title"
+        - "status"
+        - "detail"
+        - "category"
+        - "code"
+        - "retryable"
+        - "requestId"
+    ProtocolLogRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        enabled:
+          type: "boolean"
+          description: "Switch the protocol log on or off."
+        duration:
+          type: "string"
+          pattern: "^-?[0-9]+(\\.[0-9]{1,9})?s$"
+          description: "When it ends by itself: 1m to 24h, default 1h; ignored when enabled is false."
+      required:
+        - "enabled"
+    ProtocolLogState:
+      type: "object"
+      properties:
+        enabled:
+          type: "boolean"
+          description: "The protocol log is on."
+        until:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it ends by itself."
+      required:
+        - "enabled"
+        - "until"
+    Quarantine:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+          description: "Why."
+        since:
+          type: "string"
+          format: "date-time"
+          description: "Since when."
+      required:
+        - "reason"
+        - "since"
+    ReportingBatches:
+      type: "object"
+      properties:
+        lastSealedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When a batch was last sealed."
+        lastAckedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When a batch was last acknowledged."
+        unacked:
+          type: "integer"
+          description: "Batches not yet acknowledged."
+      required:
+        - "lastSealedAt"
+        - "lastAckedAt"
+        - "unacked"
+    ReportingInventory:
+      type: "object"
+      properties:
+        lastSentAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last sent."
+        lastAckedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last acknowledged."
+        digest:
+          type:
+            - "string"
+            - "null"
+          description: "The digest of the last inventory sent."
+      required:
+        - "lastSentAt"
+        - "lastAckedAt"
+        - "digest"
+    ReportingProfiles:
+      type: "object"
+      properties:
+        effective:
+          type: "string"
+          enum:
+            - "on"
+            - "off"
+          description: "Whether profiles are reported."
+        desired:
+          type: "string"
+          enum:
+            - "on"
+            - "off"
+          description: "What the desired state asks."
+        local:
+          type: "string"
+          enum:
+            - "on"
+            - "off"
+          description: "What the local configuration allows."
+        instancesOn:
+          type: "integer"
+          description: "Instances whose profile is reported."
+        instancesOff:
+          type: "integer"
+          description: "Instances whose profile is not reported."
+      required:
+        - "effective"
+        - "desired"
+        - "local"
+        - "instancesOn"
+        - "instancesOff"
+    ReportingStatus:
+      type: "object"
+      properties:
+        lastSentAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last sent."
+        lastAckedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it was last acknowledged."
+        lastFullAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When a full report was last sent."
+      required:
+        - "lastSentAt"
+        - "lastAckedAt"
+        - "lastFullAt"
+    RequestedBy:
+      type: "object"
+      properties:
+        actorKind:
+          type: "string"
+          enum:
+            - "user"
+            - "staff"
+            - "system"
+            - "local"
+          description: "Who asked: a person, Pilae staff, the system, or this machine."
+        actorId:
+          type:
+            - "string"
+            - "null"
+          description: "The actor's id, for a command."
+        clientId:
+          type:
+            - "string"
+            - "null"
+          description: "The client that sent the command."
+        requestId:
+          type:
+            - "string"
+            - "null"
+          description: "The request that sent the command."
+        startedBy:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "local-api"
+            - "schedule"
+            - "updater"
+            - null
+          description: "What started a local operation."
+        trigger:
+          type:
+            - "string"
+            - "null"
+          description: "The trigger of a local operation, as the verb defines it."
+        peerUid:
+          type:
+            - "integer"
+            - "null"
+          description: "The user id of the local API peer that started it."
+        clientUser:
+          type:
+            - "string"
+            - "null"
+          description: "The user name the command line reported; unverified."
+      required:
+        - "actorKind"
+        - "actorId"
+        - "clientId"
+        - "requestId"
+        - "startedBy"
+        - "trigger"
+        - "peerUid"
+        - "clientUser"
+    ResumeResult:
+      type: "object"
+      properties:
+        drained:
+          type: "boolean"
+          description: "Always false: the daemon is no longer drained."
+      required:
+        - "drained"
+    Revocation:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+          description: "Why the machine was revoked."
+        revokedAt:
+          type: "string"
+          format: "date-time"
+          description: "When it was revoked."
+        verified:
+          type: "boolean"
+          description: "The revocation's signature verified."
+      required:
+        - "reason"
+        - "revokedAt"
+        - "verified"
+    SetupCheck:
+      type: "object"
+      properties:
+        checkedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the daemon ran the checks, by its clock."
+        result:
+          type: "string"
+          enum:
+            - "passed"
+            - "failed"
+          description: "The engine checks and the Compose version gate."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why they failed."
+        warnings:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SetupWarning"
+          description: "Settings that differ only until Docker's next restart."
+        setupState:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "running"
+            - "complete"
+            - "failed"
+            - null
+          description: "The setup's state; null without the setup file."
+        dockerRestartPending:
+          type: "boolean"
+          description: "A Docker daemon setting waits for its next restart."
+        compose:
+          anyOf:
+            - $ref: "#/components/schemas/ComposeVersions"
+            - type: "null"
+          description: "The Compose executor's versions; null when it is not present."
+        executors:
+          type: "array"
+          items:
+            type: "string"
+          description: "The executors the daemon advertises after the call."
+        capabilitiesChanged:
+          type: "boolean"
+          description: "The executors changed during this call."
+        reconnecting:
+          type: "boolean"
+          description: "The daemon closed the live hub session to advertise them."
+      required:
+        - "checkedAt"
+        - "result"
+        - "error"
+        - "warnings"
+        - "setupState"
+        - "dockerRestartPending"
+        - "compose"
+        - "executors"
+        - "capabilitiesChanged"
+        - "reconnecting"
+    SetupWarning:
+      type: "object"
+      properties:
+        check:
+          type: "string"
+          description: "The engine check."
+        message:
+          type: "string"
+          description: "An explanation."
+      required:
+        - "check"
+        - "message"
+    Signature:
+      type: "object"
+      properties:
+        keyid:
+          type: "string"
+          description: "The key id."
+        role:
+          type: "string"
+          description: "The key's role."
+      required:
+        - "keyid"
+        - "role"
+    StatusBackups:
+      type: "object"
+      properties:
+        credentialsExpireAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the backup credentials of the Pilae repositories expire; null when there are none."
+        destinations:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/BackupDestination"
+          description: "The backup destinations."
+        overdue:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OverdueBackup"
+          description: "Instances whose backups are overdue."
+        keysNotExported:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/KeyNotExported"
+          description: "Customer-held keys never exported."
+      required:
+        - "credentialsExpireAt"
+        - "destinations"
+        - "overdue"
+        - "keysNotExported"
+    StatusClock:
+      type: "object"
+      properties:
+        offsetSeconds:
+          type:
+            - "number"
+            - "null"
+          description: "Hub time minus wall time, in seconds."
+        synchronised:
+          type:
+            - "boolean"
+            - "null"
+          description: "The system clock is synchronised."
+        timeZone:
+          type: "string"
+          description: "The machine's time zone."
+        state:
+          type: "string"
+          enum:
+            - "ok"
+            - "warn"
+            - "refused"
+          description: "ok within 5 s, warn within 300 s, refused beyond."
+      required:
+        - "offsetSeconds"
+        - "synchronised"
+        - "timeZone"
+        - "state"
+    StatusComponent:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          description: "The component."
+        pinnedVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version the release in force pins."
+        appliedVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version last applied; null for pilae's own roles."
+        runningVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version running."
+        previousVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version before the last change."
+        state:
+          type: "string"
+          enum:
+            - "active"
+            - "inactive"
+            - "failed"
+            - "running"
+            - "missing"
+            - "not-applicable"
+          description: "The component's state."
+        detail:
+          type:
+            - "string"
+            - "null"
+          description: "More about the state."
+      required:
+        - "name"
+        - "pinnedVersion"
+        - "appliedVersion"
+        - "runningVersion"
+        - "previousVersion"
+        - "state"
+        - "detail"
+    StatusConditions:
+      type: "object"
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Condition"
+          description: "The machine's own firing conditions."
+        asOf:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Null from the daemon; in files mode, when the conditions file was written."
+      required:
+        - "items"
+        - "asOf"
+    StatusConnection:
+      type: "object"
+      properties:
+        online:
+          type: "boolean"
+          description: "A session with the hub is established."
+        state:
+          type: "string"
+          enum:
+            - "start"
+            - "connecting-ws"
+            - "awaiting-welcome"
+            - "online-ws"
+            - "polling"
+            - "online-polling"
+            - "backoff"
+            - "renewing"
+            - "stopped"
+          description: "The transport state."
+        mode:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "websocket"
+            - "polling"
+            - null
+          description: "The transport of the current session."
+        configuredTransport:
+          type: "string"
+          enum:
+            - "auto"
+            - "websocket"
+            - "polling"
+          description: "The transport the configuration asks for."
+        endpoint:
+          type:
+            - "string"
+            - "null"
+          description: "The hub entry in use."
+        endpointIndex:
+          type:
+            - "integer"
+            - "null"
+          description: "The index of the hub entry in use."
+        viaProxy:
+          type:
+            - "boolean"
+            - "null"
+          description: "The connection goes through a proxy."
+        tlsIntercepted:
+          type:
+            - "boolean"
+            - "null"
+          description: "The hub's chain verifies only with the configured CA file."
+        proxy:
+          type:
+            - "string"
+            - "null"
+          description: "The proxy URL, its password shown as ***."
+        fallbackReasons:
+          type: "array"
+          items:
+            type: "string"
+          description: "Why the daemon fell back to polling."
+        sessionEpoch:
+          type:
+            - "integer"
+            - "null"
+          description: "The session epoch."
+        sessionMode:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "normal"
+            - "bootstrap"
+            - null
+          description: "The mode of the last welcome; null before the first."
+        protocolRev:
+          type:
+            - "integer"
+            - "null"
+          description: "The negotiated protocol revision; null before the first welcome."
+        onlineSince:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the current session started."
+        lastOnlineAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "The last time a session existed."
+        nextAttemptAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "The next connection attempt during a backoff."
+        lastFailure:
+          anyOf:
+            - $ref: "#/components/schemas/ConnectionFailure"
+            - type: "null"
+          description: "The last failed connection attempt."
+        lastClose:
+          anyOf:
+            - $ref: "#/components/schemas/ConnectionClose"
+            - type: "null"
+          description: "How the last session closed."
+        quarantine:
+          anyOf:
+            - $ref: "#/components/schemas/Quarantine"
+            - type: "null"
+          description: "Why the machine is quarantined, if it is."
+        outbox:
+          $ref: "#/components/schemas/Outbox"
+          description: "Frames waiting to be sent or acknowledged."
+        missedAcks:
+          type: "integer"
+          description: "Acknowledgements missed in the current session."
+        counters:
+          $ref: "#/components/schemas/ConnectionCounters"
+          description: "Totals since the daemon started."
+      required:
+        - "online"
+        - "state"
+        - "mode"
+        - "configuredTransport"
+        - "endpoint"
+        - "endpointIndex"
+        - "viaProxy"
+        - "tlsIntercepted"
+        - "proxy"
+        - "fallbackReasons"
+        - "sessionEpoch"
+        - "sessionMode"
+        - "protocolRev"
+        - "onlineSince"
+        - "lastOnlineAt"
+        - "nextAttemptAt"
+        - "lastFailure"
+        - "lastClose"
+        - "quarantine"
+        - "outbox"
+        - "missedAcks"
+        - "counters"
+    StatusDaemon:
+      type: "object"
+      properties:
+        running:
+          type: "boolean"
+          description: "The local API answered."
+        version:
+          type:
+            - "string"
+            - "null"
+          description: "The daemon's version."
+        pid:
+          type:
+            - "integer"
+            - "null"
+          description: "The daemon's process id."
+        startedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the daemon started."
+        bootId:
+          type:
+            - "string"
+            - "null"
+          description: "The id of this daemon process."
+        configState:
+          type: "string"
+          enum:
+            - "valid"
+            - "invalid-kept-previous"
+            - "invalid-no-hub"
+          description: "An invalid file on reload keeps the previous settings; at start, the daemon runs with no hub traffic."
+        configError:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why the configuration file is invalid."
+        drain:
+          anyOf:
+            - $ref: "#/components/schemas/DrainState"
+            - type: "null"
+          description: "The drain in force, if any."
+        unit:
+          anyOf:
+            - $ref: "#/components/schemas/StatusUnit"
+            - type: "null"
+          description: "The service unit's state."
+        recentErrors:
+          type:
+            - "array"
+            - "null"
+          items:
+            type: "string"
+          description: "Files mode only: the last 10 error messages of the service."
+        counters:
+          anyOf:
+            - $ref: "#/components/schemas/DaemonCounters"
+            - type: "null"
+          description: "Totals since the daemon started."
+      required:
+        - "running"
+        - "version"
+        - "pid"
+        - "startedAt"
+        - "bootId"
+        - "configState"
+        - "configError"
+        - "drain"
+        - "unit"
+        - "recentErrors"
+        - "counters"
+    StatusDesired:
+      type: "object"
+      properties:
+        heldGeneration:
+          type: "integer"
+          description: "The generation of the desired state in force; 0 when none."
+        heldDigest:
+          type: "string"
+          description: "Its digest; empty when none."
+        appliedGeneration:
+          type: "integer"
+          description: "The highest generation whose pass settled every entry."
+        passGeneration:
+          type: "integer"
+          description: "The generation of the running or last pass."
+        reconcileState:
+          type: "string"
+          enum:
+            - "idle"
+            - "running"
+            - "frozen"
+            - "stopped"
+            - "blocked"
+            - "paused"
+            - "failed"
+          description: "The reconciler's state."
+        lastReconciledAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When a pass last ended."
+        lastError:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why the reconciler is blocked, failed or frozen."
+        frozen:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why the desired state in force does not verify."
+        massAbsence:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Set while the mass-absence guard holds."
+      required:
+        - "heldGeneration"
+        - "heldDigest"
+        - "appliedGeneration"
+        - "passGeneration"
+        - "reconcileState"
+        - "lastReconciledAt"
+        - "lastError"
+        - "frozen"
+        - "massAbsence"
+    StatusDocument:
+      type: "object"
+      properties:
+        generatedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the document was built."
+        source:
+          type: "string"
+          enum:
+            - "daemon"
+            - "files"
+          description: "daemon when the daemon built it; files for the command line's own fallback, which reads files only."
+        daemon:
+          anyOf:
+            - $ref: "#/components/schemas/StatusDaemon"
+            - type: "null"
+        identity:
+          anyOf:
+            - $ref: "#/components/schemas/StatusIdentity"
+            - type: "null"
+        connection:
+          anyOf:
+            - $ref: "#/components/schemas/StatusConnection"
+            - type: "null"
+        reporting:
+          anyOf:
+            - $ref: "#/components/schemas/StatusReporting"
+            - type: "null"
+        clock:
+          anyOf:
+            - $ref: "#/components/schemas/StatusClock"
+            - type: "null"
+        components:
+          type:
+            - "array"
+            - "null"
+          items:
+            $ref: "#/components/schemas/StatusComponent"
+          description: "One entry per component of the release in force, plus pilae's own roles."
+        desired:
+          anyOf:
+            - $ref: "#/components/schemas/StatusDesired"
+            - type: "null"
+        instances:
+          anyOf:
+            - $ref: "#/components/schemas/StatusInstances"
+            - type: "null"
+        operations:
+          anyOf:
+            - $ref: "#/components/schemas/StatusOperations"
+            - type: "null"
+        conditions:
+          anyOf:
+            - $ref: "#/components/schemas/StatusConditions"
+            - type: "null"
+        exposure:
+          anyOf:
+            - $ref: "#/components/schemas/StatusExposure"
+            - type: "null"
+        backups:
+          anyOf:
+            - $ref: "#/components/schemas/StatusBackups"
+            - type: "null"
+        updates:
+          anyOf:
+            - $ref: "#/components/schemas/StatusUpdates"
+            - type: "null"
+        gate:
+          anyOf:
+            - $ref: "#/components/schemas/StatusGate"
+            - type: "null"
+        rescue:
+          anyOf:
+            - $ref: "#/components/schemas/StatusRescue"
+            - type: "null"
+        logStore:
+          anyOf:
+            - $ref: "#/components/schemas/StatusLogStore"
+            - type: "null"
+        warnings:
+          type:
+            - "array"
+            - "null"
+          items:
+            $ref: "#/components/schemas/StatusWarning"
+          description: "What needs attention; every active machine-scope condition is one entry."
+      required:
+        - "generatedAt"
+        - "source"
+        - "daemon"
+        - "identity"
+        - "connection"
+        - "reporting"
+        - "clock"
+        - "components"
+        - "desired"
+        - "instances"
+        - "operations"
+        - "conditions"
+        - "exposure"
+        - "backups"
+        - "updates"
+        - "gate"
+        - "rescue"
+        - "logStore"
+        - "warnings"
+    StatusExposure:
+      type: "object"
+      properties:
+        tunnels:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/TunnelStatus"
+          description: "The tunnels to the relays."
+        routeGrantExpiresAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the route grant expires."
+        certificates:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/CertificateStatus"
+          description: "The certificates the machine serves."
+      required:
+        - "tunnels"
+        - "routeGrantExpiresAt"
+        - "certificates"
+    StatusGate:
+      type: "object"
+      properties:
+        state:
+          type: "string"
+          enum:
+            - "running"
+            - "starting"
+            - "failed"
+            - "stopped"
+            - "absent"
+            - "disabled"
+          description: "The login gate's state."
+        version:
+          type:
+            - "string"
+            - "null"
+          description: "Its version."
+        protectedRoutes:
+          type:
+            - "integer"
+            - "null"
+          description: "The routes it protects."
+        configGeneration:
+          type:
+            - "integer"
+            - "null"
+          description: "The generation of its configuration."
+        listeners:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/GateListener"
+          description: "Its listeners."
+        keySetState:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "missing"
+            - "valid"
+            - "stale"
+            - "expired"
+            - null
+          description: "The state of its key set."
+        keySetFetchedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the key set was fetched."
+        discoveryState:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "missing"
+            - "valid"
+            - null
+          description: "The state of its discovery document."
+      required:
+        - "state"
+        - "version"
+        - "protectedRoutes"
+        - "configGeneration"
+        - "listeners"
+        - "keySetState"
+        - "keySetFetchedAt"
+        - "discoveryState"
+    StatusIdentity:
+      type: "object"
+      properties:
+        state:
+          type: "string"
+          enum:
+            - "unenrolled"
+            - "enrolled"
+            - "rotating"
+            - "foreign"
+            - "revoked"
+            - "superseded"
+          description: "The identity state."
+        machineId:
+          type:
+            - "string"
+            - "null"
+          description: "The pinned machine id."
+        workspaceId:
+          type:
+            - "string"
+            - "null"
+          description: "The pinned workspace id."
+        environment:
+          type:
+            - "string"
+            - "null"
+          description: "The pinned environment."
+        machineName:
+          type:
+            - "string"
+            - "null"
+          description: "The server's display name."
+        workspaceName:
+          type:
+            - "string"
+            - "null"
+          description: "The workspace's display name."
+        workspaceSlug:
+          type:
+            - "string"
+            - "null"
+          description: "The workspace's slug."
+        fingerprint:
+          type:
+            - "string"
+            - "null"
+          description: "The identity key id (ed25519:<16 hex>)."
+        sealKeyId:
+          type:
+            - "string"
+            - "null"
+          description: "The seal key id (x25519:<16 hex>), compared on the machine before a managed backup key is released to it."
+        keyEpoch:
+          type:
+            - "integer"
+            - "null"
+          description: "The key epoch."
+        certificateNotAfter:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the machine certificate expires."
+        keyRotateAfter:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the machine keys are due for rotation."
+        enrolledAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the machine was enrolled."
+        revocation:
+          anyOf:
+            - $ref: "#/components/schemas/Revocation"
+            - type: "null"
+          description: "The revocation, when the machine was revoked."
+        message:
+          type:
+            - "string"
+            - "null"
+          description: "An explanation for the foreign, revoked and superseded states, or an unverified revocation."
+      required:
+        - "state"
+        - "machineId"
+        - "workspaceId"
+        - "environment"
+        - "machineName"
+        - "workspaceName"
+        - "workspaceSlug"
+        - "fingerprint"
+        - "sealKeyId"
+        - "keyEpoch"
+        - "certificateNotAfter"
+        - "keyRotateAfter"
+        - "enrolledAt"
+        - "revocation"
+        - "message"
+    StatusInstances:
+      type: "object"
+      properties:
+        total:
+          type: "integer"
+          description: "Instances on this machine."
+        byPhase:
+          type: "object"
+          additionalProperties:
+            type: "integer"
+          description: "Instances per observed phase."
+        attention:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/InstanceAttention"
+          description: "Instances that need attention."
+      required:
+        - "total"
+        - "byPhase"
+        - "attention"
+    StatusLogStore:
+      type: "object"
+      properties:
+        collect:
+          type: "boolean"
+          description: "Logs are collected."
+        path:
+          type: "string"
+          description: "The filesystem that holds the store."
+        freeBytes:
+          type: "integer"
+          description: "Free space on it."
+        storeBytes:
+          type: "integer"
+          description: "The store's size."
+        storeMaxBytes:
+          type: "integer"
+          description: "The store's cap."
+        guardEngaged:
+          type: "boolean"
+          description: "The free-space guard stopped writing."
+        droppedRecords10m:
+          type: "integer"
+          description: "Records dropped in the last 10 minutes."
+        scopes:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/LogScope"
+          description: "Per scope."
+      required:
+        - "collect"
+        - "path"
+        - "freeBytes"
+        - "storeBytes"
+        - "storeMaxBytes"
+        - "guardEngaged"
+        - "droppedRecords10m"
+        - "scopes"
+    StatusOperations:
+      type: "object"
+      properties:
+        running:
+          type: "integer"
+          description: "Operations running."
+        waiting:
+          type: "integer"
+          description: "Operations waiting."
+        waitingList:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OperationSummary"
+          description: "The waiting operations, longest wait first; at most 16."
+        lastFailed:
+          anyOf:
+            - $ref: "#/components/schemas/OperationSummary"
+            - type: "null"
+          description: "The last failed operation within 24 hours."
+      required:
+        - "running"
+        - "waiting"
+        - "waitingList"
+        - "lastFailed"
+    StatusReporting:
+      type: "object"
+      properties:
+        status:
+          $ref: "#/components/schemas/ReportingStatus"
+          description: "The status report."
+        batches:
+          $ref: "#/components/schemas/ReportingBatches"
+          description: "Status batches."
+        inventory:
+          $ref: "#/components/schemas/ReportingInventory"
+          description: "The inventory report."
+        profiles:
+          $ref: "#/components/schemas/ReportingProfiles"
+          description: "Profile reporting."
+      required:
+        - "status"
+        - "batches"
+        - "inventory"
+        - "profiles"
+    StatusRescue:
+      type: "object"
+      properties:
+        timerState:
+          type: "string"
+          description: "The rescue timer's state."
+        lastRunAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Its last run."
+        nextRunAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Its next run."
+        lastResult:
+          type:
+            - "string"
+            - "null"
+          description: "The result of its last run."
+        lastMessage:
+          type:
+            - "string"
+            - "null"
+          description: "The message of its last run."
+      required:
+        - "timerState"
+        - "lastRunAt"
+        - "nextRunAt"
+        - "lastResult"
+        - "lastMessage"
+    StatusUnit:
+      type: "object"
+      properties:
+        activeState:
+          type: "string"
+          description: "The unit's ActiveState."
+        subState:
+          type: "string"
+          description: "The unit's SubState."
+        result:
+          type: "string"
+          description: "The unit's Result."
+        restarts:
+          type: "integer"
+          description: "The unit's NRestarts."
+      required:
+        - "activeState"
+        - "subState"
+        - "result"
+        - "restarts"
+    StatusUpdates:
+      type: "object"
+      properties:
+        pilae:
+          anyOf:
+            - $ref: "#/components/schemas/UpdateCheck"
+            - type: "null"
+          description: "The last check for a pilae release; the status never calls the network."
+        rebootRequired:
+          type:
+            - "boolean"
+            - "null"
+          description: "The operating system needs a reboot."
+        maintenanceWindow:
+          anyOf:
+            - $ref: "#/components/schemas/MaintenanceWindow"
+            - type: "null"
+          description: "The maintenance window as configured."
+        windowSource:
+          type: "string"
+          enum:
+            - "local-policy"
+            - "instance"
+            - "machine"
+            - "default"
+          description: "Where the window in force comes from."
+        windowInvalid:
+          type: "boolean"
+          description: "A configured window was invalid and skipped."
+        timeZone:
+          type: "string"
+          description: "The time zone actually used."
+        zoneSource:
+          type: "string"
+          enum:
+            - "window"
+            - "system"
+            - "fallback"
+          description: "Where the time zone comes from."
+        nextWindowStartAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the next window starts."
+        localPolicy:
+          anyOf:
+            - $ref: "#/components/schemas/LocalPolicySummary"
+            - type: "null"
+          description: "A summary of the local policy file."
+      required:
+        - "pilae"
+        - "rebootRequired"
+        - "maintenanceWindow"
+        - "windowSource"
+        - "windowInvalid"
+        - "timeZone"
+        - "zoneSource"
+        - "nextWindowStartAt"
+        - "localPolicy"
+    StatusWarning:
+      type: "object"
+      properties:
+        source:
+          type: "string"
+          description: "The section it comes from, or condition."
+        code:
+          type:
+            - "string"
+            - "null"
+          description: "The code, if any."
+        level:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "warning"
+            - "critical"
+            - null
+          description: "How serious it is."
+        subject:
+          type:
+            - "string"
+            - "null"
+          description: "What it is about."
+        message:
+          type: "string"
+          description: "What needs attention."
+        since:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Since when."
+      required:
+        - "source"
+        - "code"
+        - "level"
+        - "subject"
+        - "message"
+        - "since"
+    TierRaise:
+      type: "object"
+      properties:
+        verb:
+          type: "string"
+          description: "The verb."
+        tier:
+          type: "integer"
+          minimum: 0
+          maximum: 3
+          description: "Its tier."
+      required:
+        - "verb"
+        - "tier"
+    TunnelStatus:
+      type: "object"
+      properties:
+        relay:
+          type: "string"
+          description: "The relay."
+        state:
+          type: "string"
+          enum:
+            - "disabled"
+            - "starting"
+            - "connected"
+            - "degraded"
+            - "retrying"
+            - "rejected"
+            - "stopped"
+          description: "The tunnel's state."
+        since:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Since when."
+        protocol:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "tls"
+            - "wss"
+            - null
+          description: "The tunnel's protocol."
+        viaProxy:
+          type:
+            - "boolean"
+            - "null"
+          description: "The tunnel goes through a proxy."
+        hostsExpected:
+          type:
+            - "integer"
+            - "null"
+          description: "Hosts the tunnel should serve."
+        hostsRunning:
+          type:
+            - "integer"
+            - "null"
+          description: "Hosts it serves."
+        probe:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "ok"
+            - "failed"
+            - "unknown"
+            - null
+          description: "The end-to-end probe's result."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "The tunnel's last error."
+      required:
+        - "relay"
+        - "state"
+        - "since"
+        - "protocol"
+        - "viaProxy"
+        - "hostsExpected"
+        - "hostsRunning"
+        - "probe"
+        - "error"
+    UpdateBlock:
+      type: "object"
+      properties:
+        reason:
+          type: "string"
+          enum:
+            - "pinned"
+            - "kill-switch"
+            - "no-facts"
+            - "withdrawn"
+            - "below-floor"
+            - "upgrade-path"
+            - "bad-on-machine"
+            - "platform"
+          description: "Why."
+        message:
+          type: "string"
+          description: "An explanation."
+      required:
+        - "reason"
+        - "message"
+    UpdateCheck:
+      type: "object"
+      properties:
+        currentVersion:
+          type: "string"
+          description: "The running version."
+        targetVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version an update would install."
+        stableVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The stable version of the release facts held; null before any are held."
+        updateAvailable:
+          type: "boolean"
+          description: "An update is available."
+        targetSource:
+          type:
+            - "string"
+            - "null"
+          enum:
+            - "facts"
+            - null
+          description: "Where the target comes from; null without a target."
+        blockedBy:
+          anyOf:
+            - $ref: "#/components/schemas/UpdateBlock"
+            - type: "null"
+          description: "Why no update is offered."
+        checkedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the release facts held were read."
+        factsGeneration:
+          type:
+            - "integer"
+            - "null"
+          description: "The desired-state generation the facts came from."
+        components:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/UpdateComponent"
+          description: "pilae's own roles."
+      required:
+        - "currentVersion"
+        - "targetVersion"
+        - "stableVersion"
+        - "updateAvailable"
+        - "targetSource"
+        - "blockedBy"
+        - "checkedAt"
+        - "factsGeneration"
+        - "components"
+    UpdateComponent:
+      type: "object"
+      properties:
+        name:
+          type: "string"
+          enum:
+            - "pilae"
+            - "pilae-gate"
+            - "pilae-rescue"
+          description: "The role."
+        currentVersion:
+          type: "string"
+          description: "Its running version."
+        targetVersion:
+          type:
+            - "string"
+            - "null"
+          description: "The version an update would install."
+      required:
+        - "name"
+        - "currentVersion"
+        - "targetVersion"
+  headers:
+    X-Pilae-Request-Id:
+      description: "The request's id (req_…), minted by the daemon."
+      schema:
+        type: "string"
+    X-Pilae-Daemon-Version:
+      description: "The daemon's version."
+      schema:
+        type: "string"
