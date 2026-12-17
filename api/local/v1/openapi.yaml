@@ -750,6 +750,225 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  "/v1/instances/{instance}/backups":
+    get:
+      operationId: "listBackups"
+      summary: "An instance's recent backups"
+      description: "From the server's own records of its last 200 backups, whatever started them; never calls the backup tool or the network, so it answers offline. Safe; answered within 2 s; at most 256 KiB."
+      parameters:
+        - name: "instance"
+          in: "path"
+          description: "The instance: its id (ins_…) or its name."
+          required: true
+          schema:
+            type: "string"
+        - name: "pageSize"
+          in: "query"
+          description: "Backups per page: default 20, at most 200."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 200
+        - name: "pageToken"
+          in: "query"
+          description: "The nextPageToken of the previous page."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupList"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such instance on this machine; details.resource is instance."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      operationId: "startBackup"
+      summary: "Back up an instance now"
+      description: "Starts a backup as an operation of the machine itself: follow it with the operation endpoints. Waiting for the instance's lock happens inside the operation, and the backup's own errors arrive in its result. Idempotent by opId; answered within 2 s."
+      parameters:
+        - name: "instance"
+          in: "path"
+          description: "The instance: its id (ins_…) or its name."
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupRunRequest"
+      responses:
+        "200":
+          description: "The operation this opId already started, on a replay."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRef"
+        "202":
+          description: "The operation started."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRef"
+        "400":
+          description: "INVALID_ARGUMENT, CLI_NOT_ENROLLED, BACKUP_DISABLED, FAILED_PRECONDITION: An invalid or unknown query parameter or body field; details.field names it. The machine has no identity in force; details.state names its state. The instance has no backup repository, or its backups are disabled. The instance cannot be backed up now; details.state names why."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED, DENIED_BY_POLICY: The peer is neither root nor the daemon's user. The owner's policy.toml denies it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such instance, repository or backup on this machine; details.resource names which."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "ALREADY_EXISTS: The opId names another request."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RESOURCE_EXHAUSTED, RATE_LIMITED: 256 operations are open, or the disk is full. Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "501":
+          description: "UNSUPPORTED: This daemon does not run backups."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "UNAVAILABLE: The daemon is drained."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/operations:
     get:
       operationId: "listOperations"
@@ -1178,6 +1397,95 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/backup-keys/export:
+    post:
+      operationId: "exportBackupKeys"
+      summary: "Export repository keys"
+      description: "Returns the keys of this server's backup repositories, or of those named, with what stock restic needs to open each repository; credentials are never included. Each export gets its own id, is reported to Pilae and recorded in the audit log, one event per repository. The answer carries secrets and is never logged. Repeatable, each call audited; clients never retry it. Answered within 5 s; at most 256 KiB."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeyExportRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyExport"
+        "400":
+          description: "INVALID_ARGUMENT, BACKUP_DISABLED: An invalid or unknown query parameter or body field; details.field names it. A named app has no backup repository."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such app or repository on this server; details.resource is instance or repository."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/egress:
     get:
       operationId: "getEgress"
@@ -1518,6 +1826,302 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/backup-repositories:
+    get:
+      operationId: "listBackupRepositories"
+      summary: "Backup repositories, keys, grants and freshness"
+      description: "From the server's own backup state; never calls the backup tool or the network. Safe; answered within 2 s; at most 64 KiB."
+      parameters:
+        - name: "instance"
+          in: "query"
+          description: "Only this instance's repositories: its id (ins_…) or its name."
+          schema:
+            type: "string"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BackupRepositoryList"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such instance on this machine; details.resource is instance."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  "/v1/instances/{instance}/backups/verify":
+    post:
+      operationId: "startBackupVerify"
+      summary: "Test a backup now"
+      description: "Starts a test of a backup as an operation of the machine itself: the repository is checked, a sample of files restored and checked, and the database dumps inspected. Follow it with the operation endpoints; a failed check arrives in its result. Idempotent by opId; answered within 2 s."
+      parameters:
+        - name: "instance"
+          in: "path"
+          description: "The instance: its id (ins_…) or its name."
+          required: true
+          schema:
+            type: "string"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BackupVerifyRequest"
+      responses:
+        "200":
+          description: "The operation this opId already started, on a replay."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRef"
+        "202":
+          description: "The operation started."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRef"
+        "400":
+          description: "INVALID_ARGUMENT, CLI_NOT_ENROLLED, BACKUP_DISABLED, FAILED_PRECONDITION: An invalid or unknown query parameter or body field; details.field names it. The machine has no identity in force; details.state names its state. The instance has no backup repository, or its backups are disabled. The instance cannot be backed up now; details.state names why."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED, DENIED_BY_POLICY: The peer is neither root nor the daemon's user. The owner's policy.toml denies it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: "NOT_FOUND: No such instance, repository or backup on this machine; details.resource names which."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "ALREADY_EXISTS: The opId names another request."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RESOURCE_EXHAUSTED, RATE_LIMITED: 256 operations are open, or the disk is full. Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "501":
+          description: "UNSUPPORTED: This daemon does not run backups."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "UNAVAILABLE: The daemon is drained."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/backup-keys/import:
+    post:
+      operationId: "importBackupKey"
+      summary: "Store a repository key"
+      description: "Stores the key of a backup repository, for example on a server a backup is restored to. A key that does not match what this server knows of the repository is refused. A repository this server does not know yet is stored as not verified: the restore checks the key. The same key again changes nothing. The body carries a secret and is never logged. Idempotent by state; clients never retry it. Answered within 2 s; at most 4 KiB."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KeyImportRequest"
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KeyImportResult"
+        "400":
+          description: "INVALID_ARGUMENT, BACKUP_KEY_WRONG: An invalid or unknown query parameter or body field; details.field names it. The key's keyCheck differs from the one this server knows, or from expectedKeyCheck."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: "ALREADY_EXISTS: Another key is stored for the repository and replace is false; details.repositoryId names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "413":
+          description: "TOO_LARGE: The body is larger than 65,536 bytes."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "415":
+          description: "UNSUPPORTED_MEDIA_TYPE: The body is not application/json, or has a Content-Encoding."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /v1/policy:
     get:
       operationId: "getPolicy"
@@ -1548,6 +2152,67 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /v1/gate/doctor:
+    get:
+      operationId: "getGateDoctor"
+      summary: "The gate's own checks, relayed"
+      description: "The gate's checks as it answered them, except gate-config, which fails when the configuration the gate applied is not the one the daemon last built. Checks the daemon does not know are kept. Safe; answered within 10 s; at most 16 KiB."
+      responses:
+        "200":
+          description: "OK"
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GateDoctor"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "UNAVAILABLE: The gate is not installed, its control socket is missing, or it did not answer in time (details.reason gate-not-answering)."
           headers:
             X-Pilae-Request-Id:
               $ref: "#/components/headers/X-Pilae-Request-Id"
@@ -1716,6 +2381,289 @@ components:
       required:
         - "kind"
         - "host"
+    BackupList:
+      type: "object"
+      properties:
+        source:
+          type: "string"
+          enum:
+            - "daemon"
+            - "files"
+          description: "daemon; files when the command line read the records itself."
+        backups:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/BackupRecord"
+          description: "The backups of the page, newest start first, each with one record per repository."
+        nextPageToken:
+          type: "string"
+          description: "The token of the next page; empty on the last."
+      required:
+        - "source"
+        - "backups"
+        - "nextPageToken"
+    BackupRecord:
+      type: "object"
+      properties:
+        backupId:
+          type: "string"
+          description: "The backup (bkp_…)."
+        instanceId:
+          type: "string"
+          description: "The app it backs up (ins_…)."
+        repositoryId:
+          type: "string"
+          description: "The repository it was written to (repo_…)."
+        opId:
+          type: "string"
+          description: "The operation that took it; the backups one run writes into several repositories share it."
+        trigger:
+          type: "string"
+          enum:
+            - "schedule"
+            - "manual"
+            - "pre-update"
+            - "pre-remove"
+            - "pre-restore"
+          description: "What started it."
+        origin:
+          type: "string"
+          enum:
+            - "command"
+            - "local"
+          description: "command: started by Pilae; local: started on this server."
+        status:
+          type: "string"
+          enum:
+            - "running"
+            - "succeeded"
+            - "partial"
+            - "failed"
+            - "cancelled"
+            - "interrupted"
+          description: "How it ended, or running; partial: complete, but some files could not be read."
+        complete:
+          type: "boolean"
+          description: "The backup can be restored: every part and its manifest were written."
+        startedAt:
+          type: "string"
+          format: "date-time"
+          description: "When it started."
+        finishedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When it ended; null while it runs."
+        sizeBytes:
+          type: "integer"
+          description: "The size of what was backed up, in bytes."
+        addedBytes:
+          type: "integer"
+          description: "The bytes it added to the repository."
+        snapshots:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/BackupSnapshot"
+          description: "Its snapshots."
+        error:
+          anyOf:
+            - $ref: "#/components/schemas/Error"
+            - type: "null"
+          description: "Why it failed; null otherwise."
+        note:
+          type: "string"
+          description: "The note given when it was started; empty when none."
+      required:
+        - "backupId"
+        - "instanceId"
+        - "repositoryId"
+        - "opId"
+        - "trigger"
+        - "origin"
+        - "status"
+        - "complete"
+        - "startedAt"
+        - "finishedAt"
+        - "sizeBytes"
+        - "addedBytes"
+        - "snapshots"
+        - "error"
+        - "note"
+    BackupRepositoryList:
+      type: "object"
+      properties:
+        source:
+          type: "string"
+          enum:
+            - "daemon"
+            - "files"
+          description: "daemon; files when the command line read the files itself."
+        repositories:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/BackupRepositoryStatus"
+          description: "Ordered by app then repository; imported keys bound to no app last."
+      required:
+        - "source"
+        - "repositories"
+    BackupRepositoryStatus:
+      type: "object"
+      properties:
+        instanceId:
+          type:
+            - "string"
+            - "null"
+          description: "The app (ins_…); null for an imported key bound to no app on this server."
+        instanceName:
+          type:
+            - "string"
+            - "null"
+          description: "The app's instance name; null for an imported key bound to no app on this server."
+        repositoryId:
+          type: "string"
+          description: "The repository (repo_…)."
+        destinationKind:
+          type: "string"
+          description: "Where the repository is: pilae, s3, gcs or azure; empty for an imported key whose destination this server does not know yet."
+        keyMode:
+          type: "string"
+          enum:
+            - "managed"
+            - "customer-held"
+          description: "managed: Pilae keeps a wrapped copy of the key; customer-held: only this server holds it."
+        keyRecordState:
+          type: "string"
+          enum:
+            - "confirmed"
+            - "pending"
+            - "not-applicable"
+          description: "For a managed key, whether Pilae confirmed it holds the key's copy; not-applicable for a customer-held key."
+        keyPresent:
+          type: "boolean"
+          description: "This server holds the key."
+        keyCheck:
+          type:
+            - "string"
+            - "null"
+          description: "hmac-sha256: and 64 hex characters: identifies the key without revealing it; null when no key is held."
+        keyExportedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the key was last exported; null when never."
+        keyImportedAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the key was imported; null when it was not."
+        grantValidUntil:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "Until when this server may write to a Pilae repository; null for another destination, before a grant, or when read without the daemon."
+        lastSuccessAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the newest complete backup to this repository ended; null when none."
+        nextAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the app's next backup is due; null when not scheduled."
+        consecutiveFailures:
+          type: "integer"
+          description: "The app's backups that failed in a row."
+        lastVerifyAt:
+          type:
+            - "string"
+            - "null"
+          format: "date-time"
+          description: "When the repository was last tested; null when never."
+      required:
+        - "instanceId"
+        - "instanceName"
+        - "repositoryId"
+        - "destinationKind"
+        - "keyMode"
+        - "keyRecordState"
+        - "keyPresent"
+        - "keyCheck"
+        - "keyExportedAt"
+        - "keyImportedAt"
+        - "grantValidUntil"
+        - "lastSuccessAt"
+        - "nextAt"
+        - "consecutiveFailures"
+        - "lastVerifyAt"
+    BackupRunRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        opId:
+          type: "string"
+          description: "The operation id the client minted (op_ and 26 characters): a retry with the same id and the same body answers the operation already started."
+        repositoryIds:
+          type: "array"
+          items:
+            type: "string"
+          description: "Back up to these repositories (repo_…) of the app's policy, at most 4; empty or absent: every repository."
+        note:
+          type: "string"
+          description: "Kept with the backup, at most 256 characters; default empty."
+    BackupSnapshot:
+      type: "object"
+      properties:
+        snapshotId:
+          type: "string"
+          description: "The snapshot id: 64 hex characters."
+        volume:
+          type: "string"
+          description: "The volume it holds; empty for the manifest."
+        part:
+          type: "string"
+          description: "The part of the volume it holds."
+        profile:
+          type: "string"
+          description: "How the volume is backed up."
+        sizeBytes:
+          type: "integer"
+          description: "Its size, in bytes."
+      required:
+        - "snapshotId"
+        - "volume"
+        - "part"
+        - "profile"
+        - "sizeBytes"
+    BackupVerifyRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        opId:
+          type: "string"
+          description: "The operation id the client minted (op_ and 26 characters): a retry with the same id and the same body answers the operation already started."
+        repositoryId:
+          type: "string"
+          description: "The repository to test (repo_…); absent: the app's only repository."
+        backupId:
+          type: "string"
+          description: "The backup to test (bkp_…); absent or empty: the newest complete backup."
+        readDataSubset:
+          type: "string"
+          description: "Also read this share of the data: n/t, x% or a size; absent or empty: check the metadata only."
+        sampleRestore:
+          type: "boolean"
+          description: "Restore a sample of files and check it; default true."
+        sampleBytes:
+          type: "integer"
+          maximum: 17179869184
+          description: "The sample's size in bytes, at most 16 GiB; absent or 0: 1 GiB."
     CertificateStatus:
       type: "object"
       properties:
@@ -2201,6 +3149,36 @@ components:
       required:
         - "since"
         - "error"
+    GateDoctor:
+      type: "object"
+      properties:
+        checks:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/GateDoctorCheck"
+          description: "The gate's checks, in the order it gave them."
+      required:
+        - "checks"
+    GateDoctorCheck:
+      type: "object"
+      properties:
+        id:
+          type: "string"
+          description: "The check's id, also a pilae doctor check id."
+        status:
+          type: "string"
+          enum:
+            - "pass"
+            - "warn"
+            - "fail"
+          description: "The check's verdict."
+        message:
+          type: "string"
+          description: "What the gate found."
+      required:
+        - "id"
+        - "status"
+        - "message"
     GateListener:
       type: "object"
       properties:
@@ -3032,6 +4010,170 @@ components:
         - "image"
         - "startedAt"
         - "nativeRef"
+    KeyExport:
+      type: "object"
+      properties:
+        schemaVersion:
+          type: "integer"
+          minimum: 1
+          maximum: 1
+          description: "1."
+        exportId:
+          type: "string"
+          description: "The export's id (kex_…); the events and audit lines of this export carry it."
+        exportedAt:
+          type: "string"
+          format: "date-time"
+          description: "When the keys were exported."
+        machineId:
+          type:
+            - "string"
+            - "null"
+          description: "This server's machine id; null when it is no longer known, after a disconnect."
+        workspaceId:
+          type:
+            - "string"
+            - "null"
+          description: "The workspace's id; null when it is no longer known, after a disconnect."
+        repositories:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/KeyExportEntry"
+          description: "One entry per exported repository."
+      required:
+        - "schemaVersion"
+        - "exportId"
+        - "exportedAt"
+        - "machineId"
+        - "workspaceId"
+        - "repositories"
+    KeyExportEntry:
+      type: "object"
+      properties:
+        instanceId:
+          type:
+            - "string"
+            - "null"
+          description: "The app the repository backs up (ins_…); null for an imported key bound to no app on this server."
+        instanceName:
+          type:
+            - "string"
+            - "null"
+          description: "The app's instance name; null for an imported key bound to no app on this server."
+        repositoryId:
+          type: "string"
+          description: "The repository (repo_…)."
+        destination:
+          type: "string"
+          description: "Where the repository is: pilae, s3, gcs or azure; empty for an imported key whose destination this server does not know yet."
+        repository:
+          type: "string"
+          description: "The repository as restic's -r option takes it."
+        options:
+          type: "array"
+          items:
+            type: "string"
+          description: "restic -o options, as k=v pairs."
+        environment:
+          type: "object"
+          additionalProperties:
+            type: "string"
+          description: "Environment variables stock restic needs that are not secrets; credentials are never included."
+        keyMode:
+          type: "string"
+          enum:
+            - "managed"
+            - "customer-held"
+          description: "Who holds a copy of the key: managed (Pilae keeps a wrapped copy) or customer-held (only this server)."
+        password:
+          type: "string"
+          description: "The repository key, restic's password: a secret."
+        keyCheck:
+          type: "string"
+          description: "hmac-sha256: and 64 hex characters: identifies the key without revealing it, so the file imports back unchanged."
+        note:
+          type:
+            - "string"
+            - "null"
+          description: "What else reading the repository needs; null when nothing."
+        createdAt:
+          type: "string"
+          format: "date-time"
+          description: "When the key was created or first stored on a server."
+      required:
+        - "instanceId"
+        - "instanceName"
+        - "repositoryId"
+        - "destination"
+        - "repository"
+        - "options"
+        - "environment"
+        - "keyMode"
+        - "password"
+        - "keyCheck"
+        - "note"
+        - "createdAt"
+    KeyExportRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        instances:
+          type: "array"
+          items:
+            type: "string"
+          description: "Export the repositories of these apps: ids (ins_…) or instance names. With repositoryIds, the union; with neither, every repository of this server."
+        repositoryIds:
+          type: "array"
+          items:
+            type: "string"
+          description: "Export these repositories (repo_…) of this server."
+    KeyImportRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        repositoryId:
+          type: "string"
+          description: "The repository the key opens (repo_…)."
+        password:
+          type: "string"
+          description: "The key: 64 lowercase hex characters. A secret, never logged."
+        keyMode:
+          type: "string"
+          enum:
+            - "managed"
+            - "customer-held"
+          description: "managed or customer-held; default customer-held."
+        expectedKeyCheck:
+          type:
+            - "string"
+            - "null"
+          description: "The keyCheck of the export entry the key came from (hmac-sha256: and 64 hex characters)."
+        replace:
+          type: "boolean"
+          description: "Replace a different key stored for the repository; default false."
+      required:
+        - "repositoryId"
+        - "password"
+    KeyImportResult:
+      type: "object"
+      properties:
+        repositoryId:
+          type: "string"
+          description: "The repository."
+        keyCheck:
+          type: "string"
+          description: "The stored key's keyCheck."
+        verified:
+          type: "boolean"
+          description: "The key matched what this server knows of the repository; false until a restore checks it."
+        replaced:
+          type: "boolean"
+          description: "A different key was stored and is now replaced."
+      required:
+        - "repositoryId"
+        - "keyCheck"
+        - "verified"
+        - "replaced"
     KeyNotExported:
       type: "object"
       properties:
