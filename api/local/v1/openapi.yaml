@@ -2233,6 +2233,151 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /v1/ingress/logs:
+    get:
+      operationId: "streamIngressLogs"
+      summary: "The ingress's access and error logs, as a stream"
+      description: "The records the machine keeps of Traefik, the web entry point of its apps: its access lines, which hold visitors' addresses and paths, and its own errors. Oldest first, filtered as the console filters them; never redacted, since nothing leaves the machine. Each record carries its requested host, or null when its line names none. At most 100,000 records per request: the end line then gives reason limit. With follow, new records are sent as they are collected, and a keepalive line follows 15 s of silence; a follower more than 1 MiB behind loses records and gets a gap line. While log collection is off the kept records are still served, a follower gets only keepalives, and the answer carries X-Pilae-Logs-Collect: false. Safe; the first line within 5 s."
+      parameters:
+        - name: "host"
+          in: "query"
+          description: "Only records of these requested hosts, compared without case, at most 16, each 1 to 253 characters; default all. With it, records that name no host are left out."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+          explode: true
+        - name: "since"
+          in: "query"
+          description: "Records from this instant; default the oldest record kept."
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "until"
+          in: "query"
+          description: "Records before this instant; default now, or no end with follow."
+          schema:
+            type: "string"
+            format: "date-time"
+        - name: "tail"
+          in: "query"
+          description: "Only the last N matching records, sent oldest first: 1 to 100,000."
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100000
+        - name: "minLevel"
+          in: "query"
+          description: "Only records at this level or above."
+          schema:
+            type: "string"
+            enum:
+              - "debug"
+              - "info"
+              - "warn"
+              - "error"
+              - "fatal"
+        - name: "excludeUnknownLevel"
+          in: "query"
+          description: "With minLevel, also drop records whose level is unknown; default false."
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "contains"
+          in: "query"
+          description: "The text must hold every one of these, at most 8, each 1 to 256 bytes."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+          explode: true
+        - name: "excludes"
+          in: "query"
+          description: "The text must hold none of these, at most 8, each 1 to 256 bytes."
+          schema:
+            type: "array"
+            items:
+              type: "string"
+          explode: true
+        - name: "caseSensitive"
+          in: "query"
+          description: "Match contains and excludes with case; default false."
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+        - name: "regex"
+          in: "query"
+          description: "The text must match this RE2 expression, at most 512 bytes."
+          schema:
+            type: "string"
+        - name: "follow"
+          in: "query"
+          description: "Keep the stream open and send new records as they are collected; default false."
+          schema:
+            type: "string"
+            enum:
+              - "true"
+              - "false"
+      responses:
+        "200":
+          description: "A stream of JSON objects, one per line; the schema is one line's."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/x-ndjson:
+              schema:
+                $ref: "#/components/schemas/LogLine"
+        "400":
+          description: "INVALID_ARGUMENT: An invalid or unknown query parameter or body field; details.field names it."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: "CLI_ROOT_REQUIRED: The peer is neither root nor the daemon's user."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: "UNAVAILABLE: The log store cannot be read."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: "RATE_LIMITED: Too many open connections or streams; retry after a second."
+          headers:
+            X-Pilae-Request-Id:
+              $ref: "#/components/headers/X-Pilae-Request-Id"
+            X-Pilae-Daemon-Version:
+              $ref: "#/components/headers/X-Pilae-Daemon-Version"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   "/v1/operations/{opId}/logs":
     get:
       operationId: "streamOperationLogs"
